@@ -2,6 +2,13 @@
 
 Todos los cambios importantes de phanix-kit, de la versión más nueva a la más vieja. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [1.0.0] | 2026-12-01
+
+### Cambiado
+
+- `README.md` reescrito por completo como guía de entrada al kit: enlace a la página de prueba, tabla de componentes, flujo de una petición, guía para reutilizar cada pieza en otro proyecto, ejecución local, tabla de variables de entorno, despliegue en Vercel, medidas de seguridad y resumen de pruebas.
+- La forma de usar los tres componentes (`ai-client`, `spend-guard` e `image-resize`) queda estable a partir de esta versión: cualquier cambio que obligue a modificar el código de quien los usa subirá el número MAYOR.
+
 ## [0.4.0] | 2026-12-01
 
 ### Agregado
@@ -64,6 +71,7 @@ Todos los cambios importantes de phanix-kit, de la versión más nueva a la más
 - `AGENTS.md` como puerta de entrada para agentes de IA y `CLAUDE.md` que lo importa.
 - Licencia MIT.
 
+[1.0.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.4.0...v1.0.0
 [0.4.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.1.0...v0.2.0
