@@ -1,12 +1,31 @@
 "use client";
 
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from "react";
 import type {
   AnalyzeErrorResponse,
   AnalyzeResponse,
   DescriptionResult,
   QualityResult,
 } from "@/lib/contracts";
+import { resizeImage, type ResizeImageResult } from "@/lib/image-resize";
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024) {
+    const megabytes = bytes / (1024 * 1024);
+    return `${megabytes.toFixed(1).replace(".", ",")} MB`;
+  }
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1) {
+    return `${kilobytes.toFixed(1).replace(".", ",")} KB`;
+  }
+  return `${Math.round(kilobytes)} KB`;
+}
 
 function formatUsd(costUsd: number): string {
   return `$${costUsd.toFixed(4)}`;
@@ -157,12 +176,16 @@ function DescriptionCard({ result }: { result: DescriptionResult }) {
 }
 
 export function PhotoAnalyzer() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [resizedPhoto, setResizedPhoto] = useState<ResizeImageResult | null>(
+    null
+  );
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [isPreparing, setIsPreparing] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [guardNotice, setGuardNotice] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
+  const resizeRequestIdRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -172,18 +195,55 @@ export function PhotoAnalyzer() {
     };
   }, [previewUrl]);
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  useEffect(() => {
+    return () => {
+      resizeRequestIdRef.current += 1;
+    };
+  }, []);
+
+  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    setSelectedFile(file);
-    setPreviewUrl(file ? URL.createObjectURL(file) : null);
+    const requestId = resizeRequestIdRef.current + 1;
+    resizeRequestIdRef.current = requestId;
+
+    setResizedPhoto(null);
+    setPreviewUrl(null);
     setRequestError(null);
     setGuardNotice(null);
     setAnalysis(null);
+
+    if (!file) {
+      setIsPreparing(false);
+      return;
+    }
+
+    setIsPreparing(true);
+    try {
+      const result = await resizeImage(file);
+      if (resizeRequestIdRef.current !== requestId) {
+        return;
+      }
+      setResizedPhoto(result);
+      setPreviewUrl(URL.createObjectURL(result.file));
+    } catch {
+      if (resizeRequestIdRef.current !== requestId) {
+        return;
+      }
+      setResizedPhoto(null);
+      setPreviewUrl(null);
+      setRequestError(
+        "No se pudo preparar la foto. Prueba con otra foto en JPEG o PNG."
+      );
+    } finally {
+      if (resizeRequestIdRef.current === requestId) {
+        setIsPreparing(false);
+      }
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedFile || isAnalyzing) {
+    if (!resizedPhoto || isPreparing || isAnalyzing) {
       return;
     }
 
@@ -193,7 +253,7 @@ export function PhotoAnalyzer() {
 
     try {
       const formData = new FormData();
-      formData.append("photo", selectedFile);
+      formData.append("photo", resizedPhoto.file);
 
       const response = await fetch("/api/analyze", {
         method: "POST",
@@ -254,23 +314,36 @@ export function PhotoAnalyzer() {
           />
         </div>
 
-        {previewUrl && (
-          <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt="Vista previa de la foto seleccionada"
-              className="max-h-72 w-full object-contain"
-            />
+        {previewUrl && resizedPhoto && (
+          <div className="space-y-2">
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={previewUrl}
+                alt="Vista previa de la foto reducida"
+                className="max-h-72 w-full object-contain"
+              />
+            </div>
+            <p className="text-center font-mono text-xs text-slate-500">
+              Original: {resizedPhoto.originalWidth} ×{" "}
+              {resizedPhoto.originalHeight},{" "}
+              {formatBytes(resizedPhoto.originalBytes)} · Enviada:{" "}
+              {resizedPhoto.width} × {resizedPhoto.height},{" "}
+              {formatBytes(resizedPhoto.bytes)} · {resizedPhoto.ms} ms
+            </p>
           </div>
         )}
 
         <button
           type="submit"
-          disabled={!selectedFile || isAnalyzing}
+          disabled={!resizedPhoto || isPreparing || isAnalyzing}
           className="w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
         >
-          {isAnalyzing ? "Analizando…" : "Analizar"}
+          {isPreparing
+            ? "Preparando foto…"
+            : isAnalyzing
+              ? "Analizando…"
+              : "Analizar"}
         </button>
       </form>
 

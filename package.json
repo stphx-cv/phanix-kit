@@ -1,6 +1,6 @@
 {
   "name": "phanix-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Kit genérico de componentes para apps web con IA: cliente con respaldo, límites de gasto y reducción de fotos.",
   "license": "MIT",
   "homepage": "https://phanix-kit.vercel.app",

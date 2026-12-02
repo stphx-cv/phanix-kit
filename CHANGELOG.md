@@ -2,6 +2,19 @@
 
 Todos los cambios importantes de phanix-kit, de la versión más nueva a la más vieja. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.4.0] | 2026-12-01
+
+### Agregado
+
+- `lib/image-resize`: pieza genérica solo para navegador que reduce una foto a un máximo de 1000 px en su lado mayor, aplica la orientación EXIF con `createImageBitmap` (con respaldo en `Image`), pinta el fondo de blanco para transparencias y vuelve a codificar siempre como JPEG para descartar metadatos EXIF como la ubicación GPS.
+- Errores tipados `ImageResizeError` (`not_image`, `decode_failed`, `encode_failed`) y función pura `computeTargetSize`.
+- 8 pruebas automáticas con Vitest para `computeTargetSize`, rechazo de archivos no imagen y aislamiento sin módulos de servidor.
+
+### Cambiado
+
+- La página de prueba reduce la foto automáticamente al seleccionarla (mostrando "Preparando foto…" mientras procesa), previsualiza y envía la versión reducida en el campo `photo`, muestra dimensiones, peso original/final y tiempo debajo de la vista previa, y muestra un error claro si la preparación falla.
+- `image-resize` pasa de pendiente a `v0.4.0` en el índice de componentes.
+
 ## [0.3.0] | 2026-12-01
 
 ### Agregado
@@ -51,6 +64,7 @@ Todos los cambios importantes de phanix-kit, de la versión más nueva a la más
 - `AGENTS.md` como puerta de entrada para agentes de IA y `CLAUDE.md` que lo importa.
 - Licencia MIT.
 
+[0.4.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/stphx-cv/phanix-kit/releases/tag/v0.1.0
