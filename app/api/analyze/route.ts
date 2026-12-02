@@ -16,8 +16,21 @@ import type {
   AnalyzeErrorResponse,
   AnalyzeResponse,
   DescriptionResult,
+  GuardUsage,
   QualityResult,
 } from "@/lib/contracts";
+import {
+  createUpstashStoreIfConfigured,
+  DEVICE_COOKIE_NAME,
+  getDeviceCookieOptions,
+  getGuardHttpStatus,
+  getGuardMessage,
+  getNetworkHash,
+  getOrCreateDeviceId,
+  getSpendGuardConfig,
+  safeCheckAndReserve,
+  type GuardDenyReason,
+} from "@/lib/spend-guard";
 
 export const maxDuration = 60;
 
@@ -61,6 +74,29 @@ function logModelCall(entry: {
   console.info(JSON.stringify(entry));
 }
 
+function logGuardDecision(entry: {
+  guard: "allowed" | GuardDenyReason;
+  spentUsd: number;
+  budgetUsd: number;
+}) {
+  console.info(JSON.stringify(entry));
+}
+
+function attachDeviceCookie<T>(
+  response: NextResponse<T>,
+  deviceId: string,
+  isNew: boolean
+): NextResponse<T> {
+  if (isNew) {
+    response.cookies.set(
+      DEVICE_COOKIE_NAME,
+      deviceId,
+      getDeviceCookieOptions()
+    );
+  }
+  return response;
+}
+
 export async function POST(
   request: Request
 ): Promise<NextResponse<AnalyzeResponse | AnalyzeErrorResponse>> {
@@ -92,10 +128,48 @@ export async function POST(
     return badRequest("No se pudo procesar la imagen enviada.");
   }
 
+  const guardConfig = getSpendGuardConfig();
+  const guardStore = createUpstashStoreIfConfigured(guardConfig);
+  const { deviceId, isNew: isNewDevice } = getOrCreateDeviceId(request);
+  const networkHash = getNetworkHash(request, guardConfig.ipSalt);
+
+  const guardCheck = await safeCheckAndReserve(guardStore, guardConfig, {
+    deviceId,
+    networkHash,
+  });
+
+  const guardUsage: GuardUsage = {
+    deviceUsed: guardCheck.deviceUsed,
+    deviceLimit: guardCheck.deviceLimit,
+    networkUsed: guardCheck.networkUsed,
+    networkLimit: guardCheck.networkLimit,
+    spentUsd: guardCheck.spentUsd,
+    budgetUsd: guardCheck.budgetUsd,
+  };
+
+  if (!guardCheck.allowed) {
+    const reason: GuardDenyReason = guardCheck.reason ?? "guard_unavailable";
+    logGuardDecision({
+      guard: reason,
+      spentUsd: guardUsage.spentUsd,
+      budgetUsd: guardUsage.budgetUsd,
+    });
+    const deniedResponse = NextResponse.json<AnalyzeErrorResponse>(
+      {
+        error: getGuardMessage(reason),
+        reason,
+        guard: guardUsage,
+      },
+      { status: getGuardHttpStatus(reason) }
+    );
+    return attachDeviceCookie(deniedResponse, deviceId, isNewDevice);
+  }
+
   const geminiApiKey = process.env.GEMINI_API_KEY ?? "";
   const openRouterApiKey = process.env.OPENROUTER_API_KEY ?? "";
   const config = getAiConfig();
   const requestStart = performance.now();
+  let hadTimeout = false;
 
   const qualityTask = async (): Promise<QualityResult> => {
     const startedAt = performance.now();
@@ -146,6 +220,9 @@ export async function POST(
     } catch (error) {
       const ms = Math.max(0, Math.round(performance.now() - startedAt));
       const kind: AiErrorKind = isAiError(error) ? error.kind : "network";
+      if (kind === "timeout") {
+        hadTimeout = true;
+      }
       logModelCall({
         parte: "quality",
         modelo: QUALITY_MODEL,
@@ -215,6 +292,9 @@ export async function POST(
       } catch (error) {
         const ms = Math.max(0, Math.round(performance.now() - startedAt));
         const kind: AiErrorKind = isAiError(error) ? error.kind : "network";
+        if (kind === "timeout") {
+          hadTimeout = true;
+        }
         logModelCall({
           parte: "description",
           modelo: step.model,
@@ -293,12 +373,37 @@ export async function POST(
   const totalCostUsd = quality.costUsd + description.costUsd;
   const totalMs = Math.max(0, Math.round(performance.now() - requestStart));
 
+  let finalSpentUsd = guardUsage.spentUsd;
+  if (guardStore) {
+    try {
+      finalSpentUsd = await guardStore.settle({
+        reservedUsd: guardConfig.reserveUsd,
+        actualUsd: totalCostUsd,
+        keepReservation: hadTimeout,
+      });
+    } catch {
+      console.info(JSON.stringify({ guard: "settle_error" }));
+    }
+  }
+
+  const finalGuard: GuardUsage = {
+    ...guardUsage,
+    spentUsd: finalSpentUsd,
+  };
+
+  logGuardDecision({
+    guard: "allowed",
+    spentUsd: finalGuard.spentUsd,
+    budgetUsd: finalGuard.budgetUsd,
+  });
+
   const response: AnalyzeResponse = {
     quality,
     description,
     totalCostUsd,
     totalMs,
+    guard: finalGuard,
   };
 
-  return NextResponse.json(response);
+  return attachDeviceCookie(NextResponse.json(response), deviceId, isNewDevice);
 }

@@ -1,6 +1,13 @@
 {
   "name": "phanix-kit",
-  "version": "0.2.0",
+  "version": "0.3.0",
+  "description": "Kit genérico de componentes para apps web con IA: cliente con respaldo, límites de gasto y reducción de fotos.",
+  "license": "MIT",
+  "homepage": "https://phanix-kit.vercel.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stphx-cv/phanix-kit.git"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -10,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@upstash/redis": "^1.41.1",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
 # Run: python3 scripts/generate-icons.py
-"""Generate generic PWA PNG icons for phanix-kit in public/."""
+"""Genera los íconos PNG genéricos de phanix-kit en public/ y app/."""
 
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = ROOT_DIR / "public"
-SIZES = (192, 512)
+APP_DIR = ROOT_DIR / "app"
 BACKGROUND_COLOR = "#0f172a"
 TEXT_COLOR = "#f8fafc"
 LABEL = "pk"
+
+TARGETS: tuple[tuple[Path, int], ...] = (
+    (PUBLIC_DIR / "icon-192x192.png", 192),
+    (PUBLIC_DIR / "icon-512x512.png", 512),
+    (APP_DIR / "icon.png", 32),
+    (APP_DIR / "apple-icon.png", 180),
+)
 
 FONT_CANDIDATES = (
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
@@ -26,7 +33,7 @@ def load_font(pixel_size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=pixel_size)
 
 
-def generate_icon(size: int) -> Path:
+def generate_icon(output_path: Path, size: int) -> Path:
     image = Image.new("RGB", (size, size), BACKGROUND_COLOR)
     draw = ImageDraw.Draw(image)
     font = load_font(int(size * 0.46))
@@ -37,16 +44,15 @@ def generate_icon(size: int) -> Path:
     y = (size - text_height) / 2 - bbox[1]
     draw.text((x, y), LABEL, fill=TEXT_COLOR, font=font)
 
-    output_path = PUBLIC_DIR / f"icon-{size}x{size}.png"
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path, format="PNG")
     return output_path
 
 
 def main() -> None:
-    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
-    for size in SIZES:
-        path = generate_icon(size)
-        print(f"Generated {path.relative_to(ROOT_DIR)}")
+    for output_path, size in TARGETS:
+        path = generate_icon(output_path, size)
+        print(f"Generated {path.relative_to(ROOT_DIR)} ({size}x{size})")
 
 
 if __name__ == "__main__":

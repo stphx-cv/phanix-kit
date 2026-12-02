@@ -2,6 +2,25 @@
 
 Todos los cambios importantes de phanix-kit, de la versión más nueva a la más vieja. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones siguen [Versionado Semántico](https://semver.org/lang/es/).
 
+## [0.3.0] | 2026-12-01
+
+### Agregado
+
+- `lib/spend-guard`: freno genérico de gasto en servidor con Upstash Redis. Comprueba de forma atómica con un script Lua el interruptor de emergencia, el límite diario por dispositivo, el límite diario por red y el presupuesto diario global con reserva en microdólares enteros, y corrige el gasto real al terminar (`settle`). Falla cerrado si Upstash no está configurado o no responde.
+- Cookie `phanix_device` (`httpOnly`, `secure`, `sameSite: "lax"`, duración de un año) y hash SHA-256 con sal para la red sin guardar ni registrar IPs en claro.
+- 14 pruebas automáticas con Vitest para `spend-guard` (almacén en memoria, cliente Upstash simulado, cambio de día en zona horaria de Lima y respuesta cerrada de `/api/analyze` sin credenciales).
+- Flujo de comprobación automática (`CI`) en GitHub Actions que ejecuta `lint`, `test` y `build` en `build` y en pull requests, junto con su insignia en el `README.md`.
+- Íconos `app/icon.png` (32x32) y `app/apple-icon.png` (180x180) generados por `scripts/generate-icons.py` con el mismo diseño `pk`.
+
+### Cambiado
+
+- `POST /api/analyze` valida primero la foto y después pasa por `spend-guard` antes de llamar a la IA; responde con HTTP 429 en límites de dispositivo o red y 503 en interruptor, presupuesto agotado o guarda no disponible, ajusta el costo real al terminar y registra en consola solo el estado del freno y el presupuesto usado.
+- La página de prueba muestra los avisos de límite o pausa en amarillo y añade debajo de los resultados el uso diario del dispositivo y del presupuesto.
+- Se eliminó `app/favicon.ico` por defecto de Next.js en favor de `app/icon.png` y `app/apple-icon.png`.
+- `.env.example` quedó con todos los comentarios en español agrupados por sección e incluye las variables opcionales de `spend-guard`.
+- `package.json` incluye descripción, licencia MIT, página principal y enlace al repositorio.
+- `spend-guard` aparece como `v0.3.0` en el índice de componentes.
+
 ## [0.2.0] | 2026-12-01
 
 ### Agregado
@@ -32,5 +51,6 @@ Todos los cambios importantes de phanix-kit, de la versión más nueva a la más
 - `AGENTS.md` como puerta de entrada para agentes de IA y `CLAUDE.md` que lo importa.
 - Licencia MIT.
 
+[0.3.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/stphx-cv/phanix-kit/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/stphx-cv/phanix-kit/releases/tag/v0.1.0

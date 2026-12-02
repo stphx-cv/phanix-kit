@@ -12,6 +12,13 @@ function formatUsd(costUsd: number): string {
   return `$${costUsd.toFixed(4)}`;
 }
 
+function formatBudgetUsd(amountUsd: number): string {
+  if (amountUsd > 0 && amountUsd < 0.01) {
+    return `$${amountUsd.toFixed(4)}`;
+  }
+  return `$${amountUsd.toFixed(2)}`;
+}
+
 function formatPercent(probability: number): string {
   const clamped = Math.max(0, Math.min(1, probability));
   return `${Math.round(clamped * 100)}%`;
@@ -154,6 +161,7 @@ export function PhotoAnalyzer() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [guardNotice, setGuardNotice] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null);
 
   useEffect(() => {
@@ -169,6 +177,7 @@ export function PhotoAnalyzer() {
     setSelectedFile(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : null);
     setRequestError(null);
+    setGuardNotice(null);
     setAnalysis(null);
   }
 
@@ -180,6 +189,7 @@ export function PhotoAnalyzer() {
 
     setIsAnalyzing(true);
     setRequestError(null);
+    setGuardNotice(null);
 
     try {
       const formData = new FormData();
@@ -193,15 +203,20 @@ export function PhotoAnalyzer() {
       const payload: unknown = await response.json();
 
       if (!response.ok) {
+        const errorPayload =
+          typeof payload === "object" && payload !== null
+            ? (payload as AnalyzeErrorResponse)
+            : null;
         const errorMessage =
-          typeof payload === "object" &&
-          payload !== null &&
-          "error" in payload &&
-          typeof (payload as AnalyzeErrorResponse).error === "string"
-            ? (payload as AnalyzeErrorResponse).error
+          errorPayload && typeof errorPayload.error === "string"
+            ? errorPayload.error
             : "No se pudo analizar la foto.";
         setAnalysis(null);
-        setRequestError(errorMessage);
+        if (errorPayload && typeof errorPayload.reason === "string") {
+          setGuardNotice(errorMessage);
+        } else {
+          setRequestError(errorMessage);
+        }
         return;
       }
 
@@ -259,6 +274,15 @@ export function PhotoAnalyzer() {
         </button>
       </form>
 
+      {guardNotice && (
+        <div
+          role="status"
+          className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+        >
+          {guardNotice}
+        </div>
+      )}
+
       {requestError && (
         <div
           role="alert"
@@ -284,10 +308,20 @@ export function PhotoAnalyzer() {
             <DescriptionCard result={analysis.description} />
           </div>
 
-          <p className="text-center font-mono text-xs text-slate-500">
-            Costo total: {formatUsd(analysis.totalCostUsd)} · Tiempo total:{" "}
-            {analysis.totalMs} ms
-          </p>
+          <div className="space-y-1 text-center font-mono text-xs text-slate-500">
+            <p>
+              Costo total: {formatUsd(analysis.totalCostUsd)} · Tiempo total:{" "}
+              {analysis.totalMs} ms
+            </p>
+            {analysis.guard && (
+              <p>
+                Hoy: {analysis.guard.deviceUsed} de {analysis.guard.deviceLimit}{" "}
+                análisis en este dispositivo · presupuesto usado{" "}
+                {formatBudgetUsd(analysis.guard.spentUsd)} de{" "}
+                {formatBudgetUsd(analysis.guard.budgetUsd)}
+              </p>
+            )}
+          </div>
         </div>
       )}
     </div>

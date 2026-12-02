@@ -38,14 +38,33 @@ export interface DescriptionFailure extends AnalysisFailure {
 export type QualityResult = QualitySuccess | AnalysisFailure;
 export type DescriptionResult = DescriptionSuccess | DescriptionFailure;
 
+export type GuardReason =
+  | "kill_switch"
+  | "device_limit"
+  | "network_limit"
+  | "budget"
+  | "guard_unavailable";
+
+export interface GuardUsage {
+  deviceUsed: number;
+  deviceLimit: number;
+  networkUsed: number;
+  networkLimit: number;
+  spentUsd: number;
+  budgetUsd: number;
+}
+
 export interface AnalyzeResponse {
   mock?: boolean;
   quality: QualityResult;
   description: DescriptionResult;
   totalCostUsd: number;
   totalMs: number;
+  guard?: GuardUsage;
 }
 
 export interface AnalyzeErrorResponse {
   error: string;
+  reason?: GuardReason;
+  guard?: GuardUsage;
 }
