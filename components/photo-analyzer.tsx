@@ -94,9 +94,20 @@ function QualityCard({ result }: { result: QualityResult }) {
 }
 
 function DescriptionCard({ result }: { result: DescriptionResult }) {
+  const hasMultipleAttempts = result.attempts.length > 1;
+
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
       <h2 className="text-base font-semibold text-slate-900">Descripción</h2>
+
+      {hasMultipleAttempts && result.ok && (
+        <p
+          role="status"
+          className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-900"
+        >
+          Respondió el modelo de respaldo
+        </p>
+      )}
 
       {result.ok ? (
         <p className="mt-2 text-sm leading-relaxed text-slate-800">
@@ -109,6 +120,24 @@ function DescriptionCard({ result }: { result: DescriptionResult }) {
         >
           {result.error}
         </p>
+      )}
+
+      {hasMultipleAttempts && (
+        <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600">
+          {result.attempts.map((attempt, index) => (
+            <li
+              key={`${attempt.model}-${index}`}
+              className="flex items-center justify-between gap-2"
+            >
+              <span className="truncate font-mono text-slate-800">
+                {attempt.model}
+              </span>
+              <span className="shrink-0 font-mono">
+                {attempt.ok ? "ok" : attempt.error ?? "error"} · {attempt.ms} ms
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
 
       <ResultMetadata
@@ -241,7 +270,7 @@ export function PhotoAnalyzer() {
 
       {analysis && (
         <div className="space-y-4">
-          {analysis.mock && (
+          {analysis.mock === true && (
             <div
               role="status"
               className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900"
@@ -254,6 +283,11 @@ export function PhotoAnalyzer() {
             <QualityCard result={analysis.quality} />
             <DescriptionCard result={analysis.description} />
           </div>
+
+          <p className="text-center font-mono text-xs text-slate-500">
+            Costo total: {formatUsd(analysis.totalCostUsd)} · Tiempo total:{" "}
+            {analysis.totalMs} ms
+          </p>
         </div>
       )}
     </div>

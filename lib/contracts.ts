@@ -1,3 +1,11 @@
+export interface AnalysisAttempt {
+  model: string;
+  ok: boolean;
+  ms: number;
+  costUsd: number;
+  error?: string;
+}
+
 export interface QualitySuccess {
   ok: true;
   probability: number;
@@ -12,6 +20,7 @@ export interface DescriptionSuccess {
   model: string;
   ms: number;
   costUsd: number;
+  attempts: AnalysisAttempt[];
 }
 
 export interface AnalysisFailure {
@@ -22,13 +31,19 @@ export interface AnalysisFailure {
   costUsd: number;
 }
 
+export interface DescriptionFailure extends AnalysisFailure {
+  attempts: AnalysisAttempt[];
+}
+
 export type QualityResult = QualitySuccess | AnalysisFailure;
-export type DescriptionResult = DescriptionSuccess | AnalysisFailure;
+export type DescriptionResult = DescriptionSuccess | DescriptionFailure;
 
 export interface AnalyzeResponse {
   mock?: boolean;
   quality: QualityResult;
   description: DescriptionResult;
+  totalCostUsd: number;
+  totalMs: number;
 }
 
 export interface AnalyzeErrorResponse {
